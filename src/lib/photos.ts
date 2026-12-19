@@ -135,25 +135,57 @@ export async function uploadPhoto(input: { file: File; submittedBy?: string }): 
   if (error) throw error
 }
 
-export async function approvePhoto(photoId: string): Promise<void> {
-  const { data, error } = await requireSupabase()
-    .from('photos')
-    .update({ approved: true })
-    .eq('id', photoId)
-    .select('id')
-  if (error) throw error
-  if (!data || data.length === 0) throw new Error(NOT_HOST_MESSAGE)
+function chunk<T>(items: T[], size: number): T[][] {
+  const out: T[][] = []
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size))
+  return out
 }
 
-export async function removePhoto(photo: Photo): Promise<void> {
+const BATCH_SIZE = 50
+
+export async function approvePhotos(photoIds: string[]): Promise<void> {
+  if (photoIds.length === 0) return
   const client = requireSupabase()
-  const { data, error } = await client.from('photos').delete().eq('id', photo.id).select('id')
-  if (error) throw error
-  if (!data || data.length === 0) throw new Error(NOT_HOST_MESSAGE)
-  const { error: storageError } = await client.storage
-    .from(PHOTO_BUCKET)
-    .remove([photo.storage_path, thumbPathFor(photo.storage_path)])
-  if (storageError) throw storageError
+  let approvedCount = 0
+  for (const ids of chunk(photoIds, BATCH_SIZE)) {
+    const { data, error } = await client
+      .from('photos')
+      .update({ approved: true })
+      .in('id', ids)
+      .select('id')
+    if (error) throw error
+    approvedCount += data?.length ?? 0
+  }
+  if (approvedCount === 0) throw new Error(NOT_HOST_MESSAGE)
+}
+
+/** Apaga as fotos (linha no banco + arquivo e miniatura no storage). */
+export async function removePhotos(photos: Photo[]): Promise<void> {
+  if (photos.length === 0) return
+  const client = requireSupabase()
+  let removedCount = 0
+  for (const group of chunk(photos, BATCH_SIZE)) {
+    const { data, error } = await client
+      .from('photos')
+      .delete()
+      .in(
+        'id',
+        group.map((photo) => photo.id),
+      )
+      .select('id')
+    if (error) throw error
+
+    const deleted = new Set(((data as { id: string }[] | null) ?? []).map((row) => row.id))
+    removedCount += deleted.size
+    const paths = group
+      .filter((photo) => deleted.has(photo.id))
+      .flatMap((photo) => [photo.storage_path, thumbPathFor(photo.storage_path)])
+    if (paths.length > 0) {
+      const { error: storageError } = await client.storage.from(PHOTO_BUCKET).remove(paths)
+      if (storageError) throw storageError
+    }
+  }
+  if (removedCount === 0) throw new Error(NOT_HOST_MESSAGE)
 }
 
 /** Avisa quando alguma foto muda (com debounce, para envios em lote). */

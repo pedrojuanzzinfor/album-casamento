@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import type { Photo } from '../lib/photos'
 
 type Props = {
@@ -6,12 +6,16 @@ type Props = {
   index: number
   onClose: () => void
   onIndexChange: (next: number) => void
+  /** Botões extras para a foto atual (ex.: baixar, apagar na área dos noivos). */
+  renderActions?: (photo: Photo) => ReactNode
 }
 
-export function Lightbox({ photos, index, onClose, onIndexChange }: Props) {
+export function Lightbox({ photos, index, onClose, onIndexChange, renderActions }: Props) {
+  const rootRef = useRef<HTMLDivElement | null>(null)
   const photo = photos[index]
   const hasPrev = index > 0
   const hasNext = index < photos.length - 1
+  const canFullscreen = typeof document !== 'undefined' && document.fullscreenEnabled
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -23,10 +27,28 @@ export function Lightbox({ photos, index, onClose, onIndexChange }: Props) {
     return () => window.removeEventListener('keydown', onKey)
   }, [index, photos.length, onClose, onIndexChange])
 
+  // Se o navegador ficou em tela cheia, sai ao fechar a foto.
+  useEffect(() => {
+    return () => {
+      if (document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => undefined)
+      }
+    }
+  }, [])
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => undefined)
+    } else {
+      void rootRef.current?.requestFullscreen().catch(() => undefined)
+    }
+  }
+
   if (!photo) return null
 
   return (
     <div
+      ref={rootRef}
       className="lightbox"
       role="dialog"
       aria-modal="true"
@@ -36,6 +58,19 @@ export function Lightbox({ photos, index, onClose, onIndexChange }: Props) {
       <button type="button" className="lightbox-close" aria-label="Fechar" onClick={onClose}>
         ×
       </button>
+      {canFullscreen ? (
+        <button
+          type="button"
+          className="lightbox-fs"
+          aria-label="Alternar tela cheia"
+          onClick={(event) => {
+            event.stopPropagation()
+            toggleFullscreen()
+          }}
+        >
+          ⛶
+        </button>
+      ) : null}
       {hasPrev ? (
         <button
           type="button"
@@ -68,6 +103,11 @@ export function Lightbox({ photos, index, onClose, onIndexChange }: Props) {
         >
           ›
         </button>
+      ) : null}
+      {renderActions ? (
+        <div className="lightbox-actions" onClick={(event) => event.stopPropagation()}>
+          {renderActions(photo)}
+        </div>
       ) : null}
     </div>
   )

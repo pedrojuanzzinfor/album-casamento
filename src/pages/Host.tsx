@@ -1,15 +1,13 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { GuestQr } from '../components/GuestQr'
-import { PhotoImg } from '../components/PhotoImg'
+import { HostGallery } from '../components/HostGallery'
 import { siteUrl } from '../lib/appUrl'
 import { errorMessage } from '../lib/errors'
 import { downloadAllPhotosZip } from '../lib/exportZip'
 import {
-  approvePhoto,
   getRequireApproval,
   listApprovedPhotos,
   listPendingPhotos,
-  removePhoto,
   setRequireApproval,
   subscribeToPhotos,
   type Photo,
@@ -18,7 +16,7 @@ import { qrDataUrl } from '../lib/qr'
 import { isSupabaseConfigured } from '../lib/supabase'
 import { useHostSession } from '../lib/useHostSession'
 
-const PUBLISHED_LIMIT = 200
+const HOST_PAGE_SIZE = 60
 
 function HostLogin({ onSignIn }: { onSignIn: (email: string, password: string) => Promise<void> }) {
   const [email, setEmail] = useState('')
@@ -81,11 +79,13 @@ function HostLogin({ onSignIn }: { onSignIn: (email: string, password: string) =
 }
 
 function HostPanel({ email, onSignOut }: { email: string; onSignOut: () => Promise<void> }) {
+  const loadedRef = useRef(0)
   const [pending, setPending] = useState<Photo[]>([])
   const [published, setPublished] = useState<Photo[]>([])
+  const [hasMore, setHasMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [approvalOn, setApprovalOn] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [busyId, setBusyId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [zipStatus, setZipStatus] = useState<string | null>(null)
   const [zipBusy, setZipBusy] = useState(false)
@@ -93,13 +93,19 @@ function HostPanel({ email, onSignOut }: { email: string; onSignOut: () => Promi
   const url = siteUrl()
   const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname)
 
+  /** Recarrega mantendo a mesma quantidade de fotos publicadas já exibidas. */
   const refresh = useCallback(async () => {
+    const limit = Math.max(HOST_PAGE_SIZE, loadedRef.current)
     const [nextPending, nextPublished] = await Promise.all([
       listPendingPhotos(),
-      listApprovedPhotos({ limit: PUBLISHED_LIMIT }),
+      listApprovedPhotos({ limit: limit + 1 }),
     ])
+    const more = nextPublished.length > limit
+    const page = more ? nextPublished.slice(0, limit) : nextPublished
+    loadedRef.current = page.length
     setPending(nextPending)
-    setPublished(nextPublished)
+    setPublished(page)
+    setHasMore(more)
   }, [])
 
   useEffect(() => {
@@ -127,16 +133,22 @@ function HostPanel({ email, onSignOut }: { email: string; onSignOut: () => Promi
     }
   }, [refresh])
 
-  async function run(photoId: string, action: () => Promise<void>) {
-    setBusyId(photoId)
-    setError(null)
+  async function loadMore() {
+    setLoadingMore(true)
     try {
-      await action()
-      await refresh()
+      const data = await listApprovedPhotos({ limit: HOST_PAGE_SIZE + 1, offset: loadedRef.current })
+      const more = data.length > HOST_PAGE_SIZE
+      const page = more ? data.slice(0, HOST_PAGE_SIZE) : data
+      loadedRef.current += page.length
+      setPublished((current) => {
+        const known = new Set(current.map((photo) => photo.id))
+        return [...current, ...page.filter((photo) => !known.has(photo.id))]
+      })
+      setHasMore(more)
     } catch (err) {
-      setError(errorMessage(err))
+      setError(errorMessage(err, 'Não foi possível carregar mais fotos.'))
     } finally {
-      setBusyId(null)
+      setLoadingMore(false)
     }
   }
 
@@ -178,7 +190,7 @@ function HostPanel({ email, onSignOut }: { email: string; onSignOut: () => Promi
   }
 
   return (
-    <section className="page">
+    <section className="page page-wide">
       <header className="page-header">
         <h1>Área dos noivos</h1>
         <p>
@@ -245,48 +257,27 @@ function HostPanel({ email, onSignOut }: { email: string; onSignOut: () => Promi
       {approvalOn || pending.length > 0 ? (
         <div className="panel">
           <h2>Aguardando aprovação ({pending.length})</h2>
-          {!loading && pending.length === 0 ? <p className="muted">Nenhuma foto pendente.</p> : null}
-          <ul className="mod-list">
-            {pending.map((photo) => (
-              <li key={photo.id} className="mod-item">
-                <PhotoImg photo={photo} className="mod-thumb" />
-                <div className="mod-meta">
-                  <strong>{photo.submitted_by || 'Anônimo'}</strong>
-                  <div className="mod-actions">
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      disabled={busyId === photo.id}
-                      onClick={() => {
-                        void run(photo.id, () => approvePhoto(photo.id))
-                      }}
-                    >
-                      Aprovar
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-danger"
-                      disabled={busyId === photo.id}
-                      onClick={() => {
-                        void run(photo.id, () => removePhoto(photo))
-                      }}
-                    >
-                      Recusar
-                    </button>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
+          {!loading ? (
+            <HostGallery
+              photos={pending}
+              mode="pending"
+              emptyText="Nenhuma foto pendente."
+              onChanged={refresh}
+              onError={setError}
+            />
+          ) : null}
         </div>
       ) : null}
 
       <div className="panel">
-        <h2>Fotos publicadas ({published.length})</h2>
-        <div className="host-actions">
+        <div className="panel-head">
+          <h2>
+            Fotos publicadas ({published.length}
+            {hasMore ? '+' : ''})
+          </h2>
           <button
             type="button"
-            className="btn btn-ghost"
+            className="btn btn-ghost btn-sm"
             disabled={zipBusy}
             onClick={() => {
               void onDownloadZip()
@@ -294,33 +285,33 @@ function HostPanel({ email, onSignOut }: { email: string; onSignOut: () => Promi
           >
             Baixar todas (.zip)
           </button>
-          {zipStatus ? <span className="muted">{zipStatus}</span> : null}
         </div>
-        {!loading && published.length === 0 ? <p className="muted">Ainda não há fotos.</p> : null}
-        <ul className="mod-list">
-          {published.map((photo) => (
-            <li key={photo.id} className="mod-item">
-              <PhotoImg photo={photo} className="mod-thumb" />
-              <div className="mod-meta">
-                <strong>{photo.submitted_by || 'Anônimo'}</strong>
-                <div className="mod-actions">
-                  <button
-                    type="button"
-                    className="btn btn-danger"
-                    disabled={busyId === photo.id}
-                    onClick={() => {
-                      if (window.confirm('Apagar esta foto para sempre?')) {
-                        void run(photo.id, () => removePhoto(photo))
-                      }
-                    }}
-                  >
-                    Apagar
-                  </button>
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
+        {zipStatus ? <p className="muted">{zipStatus}</p> : null}
+        <p className="muted">
+          Toque numa foto para ver em tela cheia. Marque as caixinhas para escolher várias e use a
+          barra abaixo para baixar ou apagar.
+        </p>
+        {!loading ? (
+          <HostGallery
+            photos={published}
+            mode="published"
+            emptyText="Ainda não há fotos."
+            onChanged={refresh}
+            onError={setError}
+          />
+        ) : null}
+        {hasMore ? (
+          <button
+            type="button"
+            className="btn btn-ghost load-more"
+            disabled={loadingMore}
+            onClick={() => {
+              void loadMore()
+            }}
+          >
+            {loadingMore ? 'Carregando…' : 'Ver mais fotos'}
+          </button>
+        ) : null}
       </div>
     </section>
   )
