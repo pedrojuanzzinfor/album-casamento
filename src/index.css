@@ -1,13 +1,14 @@
 :root {
-  --bg: #faf7f2;
-  --surface: #ffffff;
-  --ink: #2b2b2b;
-  --muted: #6d7069;
-  --line: #e7e0d4;
-  --green: #3f5144;
-  --green-soft: #e8eee8;
-  --gold: #b08d57;
-  --danger: #a43d3d;
+  --bg: #fbf5ef;
+  --surface: #fffdfa;
+  --ink: #3a2a24;
+  --muted: #7a655b;
+  --line: #ecdccd;
+  --terracotta: #a9502f;
+  --terracotta-deep: #8a3f22;
+  --terracotta-soft: #f6e4d8;
+  --clay: #c0694a;
+  --danger: #9b2230;
   --radius: 14px;
   --font-body: 'Jost', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-title: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
@@ -89,7 +90,7 @@ img {
   font-family: var(--font-title);
   font-size: 1.4rem;
   font-weight: 600;
-  color: var(--green);
+  color: var(--terracotta);
   text-decoration: none;
 }
 
@@ -102,8 +103,8 @@ img {
 
 .config-banner {
   padding: 0.75rem 1rem;
-  background: #fff4d6;
-  color: #6b4e00;
+  background: #f8e7cc;
+  color: #6b4513;
   font-size: 0.9rem;
   text-align: center;
 }
@@ -137,20 +138,20 @@ img {
 .hero {
   text-align: center;
   padding: 2.5rem 1.25rem 1rem;
-  background: linear-gradient(180deg, var(--green-soft), var(--bg));
+  background: linear-gradient(180deg, var(--terracotta-soft), var(--bg));
 }
 
 .hero-kicker {
   text-transform: uppercase;
   letter-spacing: 0.18em;
   font-size: 0.78rem;
-  color: var(--gold);
+  color: var(--terracotta-deep);
   font-weight: 600;
 }
 
 .hero-title {
   font-size: clamp(2.6rem, 11vw, 4rem);
-  color: var(--green);
+  color: var(--terracotta);
 }
 
 .hero-date {
@@ -188,13 +189,13 @@ input:not([type]) {
   border: 1px solid var(--line);
   border-radius: 10px;
   font: inherit;
-  background: #fff;
+  background: var(--surface);
 }
 
 input:focus-visible,
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid var(--gold);
+  outline: 2px solid var(--clay);
   outline-offset: 2px;
 }
 
@@ -218,14 +219,14 @@ a:focus-visible {
 }
 
 .btn-primary {
-  background: var(--green);
+  background: var(--terracotta);
   color: #fff;
 }
 
 .btn-ghost {
   background: transparent;
-  color: var(--green);
-  border-color: var(--green);
+  color: var(--terracotta);
+  border-color: var(--terracotta);
 }
 
 .btn-danger {
@@ -243,7 +244,7 @@ a:focus-visible {
   background: none;
   border: 0;
   padding: 0;
-  color: var(--green);
+  color: var(--terracotta);
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
@@ -257,13 +258,13 @@ a:focus-visible {
 }
 
 .form-msg-error {
-  background: #fbeaea;
+  background: #f9e1e4;
   color: var(--danger);
 }
 
 .form-msg-ok {
-  background: var(--green-soft);
-  color: var(--green);
+  background: var(--terracotta-soft);
+  color: var(--terracotta);
 }
 
 .check {
@@ -310,7 +311,7 @@ a:focus-visible {
   padding: 0;
   border: 0;
   overflow: hidden;
-  background: var(--green-soft);
+  background: var(--terracotta-soft);
   border-radius: 6px;
   cursor: pointer;
 }
@@ -327,7 +328,7 @@ a:focus-visible {
   right: 0;
   bottom: 0;
   padding: 1rem 0.4rem 0.3rem;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.6));
+  background: linear-gradient(transparent, rgba(40, 20, 12, 0.65));
   color: #fff;
   font-size: 0.75rem;
   text-align: left;
@@ -350,7 +351,7 @@ a:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(10, 14, 11, 0.92);
+  background: rgba(32, 19, 15, 0.93);
 }
 
 .lightbox figure {
@@ -454,7 +455,7 @@ a:focus-visible {
   object-fit: cover;
   border-radius: 10px;
   flex: none;
-  background: var(--green-soft);
+  background: var(--terracotta-soft);
 }
 
 .mod-meta {
@@ -476,13 +477,13 @@ a:focus-visible {
 /* ── Telão ─────────────────────────────────── */
 
 .app-shell-bare {
-  background: #0b0f0c;
+  background: #1d1310;
 }
 
 .slideshow {
   position: fixed;
   inset: 0;
-  background: #0b0f0c;
+  background: #1d1310;
   color: #fff;
   display: flex;
   align-items: center;
