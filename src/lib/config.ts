@@ -13,3 +13,6 @@ export const MAX_PHOTO_BYTES = 5 * 1024 * 1024
 export const MAX_SOURCE_BYTES = 30 * 1024 * 1024
 
 export const PAGE_SIZE = 48
+
+/** Máximo de fotos enviadas de uma vez (por seleção no celular). */
+export const MAX_FILES_PER_UPLOAD = 20

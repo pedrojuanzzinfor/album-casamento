@@ -402,6 +402,12 @@ input[type='checkbox']:focus-visible {
   font-weight: 400;
 }
 
+.upload-hint {
+  margin: -0.25rem 0 0;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
 /* ── Galeria ───────────────────────────────── */
 
 .photo-grid {

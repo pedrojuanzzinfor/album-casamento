@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Lightbox } from '../components/Lightbox'
 import { PhotoImg } from '../components/PhotoImg'
-import { COUPLE_NAMES, PAGE_SIZE, WEDDING_DATE } from '../lib/config'
+import { COUPLE_NAMES, MAX_FILES_PER_UPLOAD, PAGE_SIZE, WEDDING_DATE } from '../lib/config'
 import { errorMessage } from '../lib/errors'
 import { getRememberedGuestName, rememberGuestName } from '../lib/guestName'
 import { filesFromPhotoPicker, guestPhotoFileInputAttrs } from '../lib/photoPicker'
@@ -86,7 +86,7 @@ export function Guest() {
     }
   }
 
-  async function uploadSelected(files: File[]) {
+  async function uploadSelected(files: File[], skipped = 0) {
     setSubmitting(true)
     setError(null)
     setSuccess(null)
@@ -110,10 +110,13 @@ export function Guest() {
       if (ok > 0) {
         rememberGuestName(name)
         const sent = ok === 1 ? 'Foto enviada' : `${ok} fotos enviadas`
+        const base = requireApproval
+          ? `${sent}! Elas aparecem no álbum depois que os noivos aprovarem.`
+          : `${sent}! Obrigado por compartilhar ♥`
         setSuccess(
-          requireApproval
-            ? `${sent}! Ela aparece no álbum depois que os noivos aprovarem.`
-            : `${sent}! Obrigado por compartilhar ♥`,
+          skipped > 0
+            ? `${base} Você escolheu ${files.length + skipped} fotos, mas o limite é ${MAX_FILES_PER_UPLOAD} por vez: escolha as ${skipped} restantes de novo para enviá-las.`
+            : base,
         )
         await refresh().catch(() => undefined)
       }
@@ -137,7 +140,9 @@ export function Guest() {
       setError('Escolha arquivos de imagem (JPG, PNG, HEIC…).')
       return
     }
-    void uploadSelected(next)
+    // Limite por envio: manda as primeiras e avisa quantas ficaram de fora.
+    const batch = next.slice(0, MAX_FILES_PER_UPLOAD)
+    void uploadSelected(batch, next.length - batch.length)
   }
 
   return (
@@ -170,6 +175,8 @@ export function Guest() {
           >
             {submitting ? (progress ?? 'Enviando…') : 'Enviar fotos'}
           </button>
+
+          <p className="muted upload-hint">Você pode enviar até {MAX_FILES_PER_UPLOAD} fotos por vez.</p>
 
           <label>
             Seu nome (opcional)
